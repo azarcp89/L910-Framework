@@ -1,0 +1,10 @@
+[
+    {
+        "id": 1,
+        "title": "Interstellar",
+        "year": 2014,
+        "isAvailable": true,
+        "genres": ["Sci-Fi", "Drama"],
+        "releaseDate": "2014-11-07"
+    }
+]

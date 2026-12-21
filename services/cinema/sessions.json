@@ -1,0 +1,11 @@
+[
+    {
+        "id": 1,
+        "movieId": 1,
+        "hall": "Hall 1",
+        "time": "2026-12-21T18:30:00",
+        "price": 450,
+        "isActive": true,
+        "availableSeats": [1, 2, 3, 4, 5]
+    }
+]
