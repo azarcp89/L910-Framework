@@ -1,72 +1,56 @@
-const url = require("url");
-const querystring = require("querystring");
+const { URL } = require("url");
 
 class Request {
     constructor(req) {
-        this.originalRequest = req;
+        this._req = req;
         this.method = req.method;
         this.url = req.url;
-        this.headers = req.headers;
+        this.path = "";
+        this.params = {};
+        this.query = {};
+        this.body = null;
 
-        const parsedUrl = url.parse(req.url, true);
-        this.path = parsedUrl.pathname;
-        this.query = parsedUrl.query;
-
-        this.body = {};
-        this.rawBody = "";
+        this.parseQuery();
     }
 
-    async parseBody() {
+    parseQuery() {
+        const parsedUrl = new URL(
+            this.url,
+            `http://${this._req.headers.host || "localhost"}`
+        );
+
+        this.path = parsedUrl.pathname;
+
+        this.query = Object.fromEntries(
+            parsedUrl.searchParams.entries()
+        );
+    }
+
+    parseBody() {
         return new Promise((resolve, reject) => {
             let data = "";
 
-            this.originalRequest.on("data", chunk => {
-                data += chunk.toString();
+            this._req.on("data", chunk => {
+                data += chunk;
             });
 
-            this.originalRequest.on("end", () => {
-                this.rawBody = data;
-
-                if (this.headers["content-type"]?.includes("application/json")) {
-                    try {
-                        this.body = JSON.parse(data);
-                    }
-                    catch (error) {
-                        this.body = {};
-                    }
-                }
-                else if (this.headers["content-type"]?.includes("application/x-www-form-urlencoded")) {
-                    this.body = querystring.parse(data);
-                }
-                else {
-                    this.body = data;
+            this._req.on("end", () => {
+                if (!data) {
+                    this.body = null;
+                    return resolve();
                 }
 
-                resolve(this.body);
+                try {
+                    this.body = JSON.parse(data);
+                    resolve();
+                }
+                catch (err) {
+                    reject(new Error("Invalid JSON"));
+                }
             });
 
-            this.originalRequest.on("error", reject);
+            this._req.on("error", reject);
         });
-    }
-
-    getHeader(name) {
-        return this.headers[name.toLowerCase()];
-    }
-
-    isMethod(method) {
-        return this.method === method.toUpperCase();
-    }
-
-    getQuery(key) {
-        return this.query[key];
-    }
-
-    getBody(key) {
-        if (typeof this.body === "object" && this.body !== null) {
-            return this.body[key];
-        }
-
-        return undefined;
     }
 }
 
