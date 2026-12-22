@@ -1,0 +1,18 @@
+[
+    {
+        "id": 1,
+        "title": "Interstellar",
+        "year": 2014,
+        "isAvailable": true,
+        "genres": ["Sci-Fi", "Drama"],
+        "releaseDate": "2014-11-07"
+    },
+    {
+        "id": 2,
+        "title": "Dune part 3",
+        "year": 2026,
+        "isAvailable": true,
+        "genres": ["Sci-Fi","Action","Adventure","Drama"],
+        "releaseDate": "2026-12-18"
+    }
+]
