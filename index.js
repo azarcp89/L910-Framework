@@ -8,6 +8,7 @@ app.use(async (req, res, next) => {
 });
 
 require("./services/cinema/cinema.routes")(app);
+require("./services/factory/factory.routes")(app);
 
 app.listen(8080, () => {
     console.log("Server started on port 8080");
