@@ -1,0 +1,32 @@
+[
+    {
+        "id": 1,
+        "name": "Фрезерный станок с ЧПУ",
+        "inventoryNumber": "ME-014",
+        "workshop": "Механический",
+        "isOperational": true,
+        "installedAt": "2022-06-08",
+        "operatingHours": 4260,
+        "operations": ["Фрезерование", "Сверление"]
+    },
+    {
+        "id": 2,
+        "name": "Сварочный полуавтомат",
+        "inventoryNumber": "SW-007",
+        "workshop": "Сварочный",
+        "isOperational": false,
+        "installedAt": "2020-03-16",
+        "operatingHours": 7310,
+        "operations": ["Сварка в защитном газе"]
+    },
+    {
+        "id": 3,
+        "name": "Токарный станок",
+        "inventoryNumber": "ME-021",
+        "workshop": "Механический",
+        "isOperational": true,
+        "installedAt": "2024-02-20",
+        "operatingHours": 1850,
+        "operations": ["Точение", "Растачивание", "Нарезание резьбы"]
+    }
+]
