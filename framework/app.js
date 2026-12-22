@@ -1,6 +1,7 @@
 const http = require("http");
 const Router = require("./router");
 const Request = require("./request");
+const Response = require("./responce");
 
 
 
@@ -44,6 +45,8 @@ class App {
 
     listen(port, callback) {
         const server = http.createServer(async (req, res) => {
+            Response(res);
+
             const request = new Request(req);
 
             let idx = 0;
@@ -65,7 +68,7 @@ class App {
 
                 if (res.writableEnded) return;
 
-                const route = this.router.match(request.method, pathname);
+                const route = this.router.match(request.method, request.path);
 
                 if (!route) {
                     res.statusCode = 404;
