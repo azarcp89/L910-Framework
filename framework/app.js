@@ -1,5 +1,6 @@
 const http = require("http");
 const Router = require("./router");
+const Request = require("./request");
 
 
 
@@ -12,7 +13,7 @@ class App {
     }
 
     use(middleware) {
-        this.middlewares.push(middleware);
+        this.middlewares.push(middleware);  
 
     }
 
@@ -43,40 +44,41 @@ class App {
 
     listen(port, callback) {
         const server = http.createServer(async (req, res) => {
+            const request = new Request(req);
+
             let idx = 0;
 
             const next = async () => {
                 if (idx < this.middlewares.length) {
-                    const middleware = this.middlewares[idx++];
-                    await middleware(req, res, next);
+                    const mw = this.middlewares[idx++];
+                    await mw(request, res, next);
                 }
 
             };
 
             try {
+                if (["POST", "PUT", "PATCH"].includes(request.method)) {
+                    await request.parseBody();
+                }
+
                 await next();
 
                 if (res.writableEnded) return;
 
-                const { pathname } = new URL(
-                    req.url,
-                    `http://${req.headers.host || "localhost"}`
-                );
-
-                const route = this.router.match(req.method, pathname);
+                const route = this.router.match(request.method, pathname);
 
                 if (!route) {
                     res.statusCode = 404;
                     return res.end("Not Found");
                 }
 
-                req.params = route.params;
+                request.params = route.params;
 
-                await route.handler(req, res);
+                await route.handler(request, res);
             }
-            catch (error) {
+            catch (err) {
 
-                console.log("Something went wrong!", error);
+                console.error(err);
 
                 if (!res.writableEnded) {
                     res.statusCode = 500;

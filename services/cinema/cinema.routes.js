@@ -1,7 +1,8 @@
 const fs = require("fs").promises;
+const path = require("path");
 
-const moviePath = "./services/cinema/movies.json";
-const sessionPath = "./services/cinema/sessions.json";
+const moviePath = path.join(__dirname, "movies.json");
+const sessionPath = path.join(__dirname, "sessions.json");
 
 
 async function readJSON(file) {
