@@ -80,12 +80,18 @@ class App {
                 await route.handler(request, res);
             }
             catch (err) {
-
                 console.error(err);
 
                 if (!res.writableEnded) {
-                    res.statusCode = 500;
-                    res.end("Internal Server Error");
+                    if (err.message === "Invalid JSON") {
+                        return res.status(400).json({
+                            error: "Invalid JSON"
+                        });
+                    }
+
+                    return res.status(500).json({
+                        error: "Internal Server Error"
+                    });
                 }
             }
         });
