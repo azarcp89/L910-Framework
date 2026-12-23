@@ -6,7 +6,20 @@ const equipmentPath = path.join(__dirname, "equipment.json");
 
 async function readRecords(filePath) {
     const data = await fs.readFile(filePath, "utf8");
-    return JSON.parse(data);
+    const records = JSON.parse(data);
+    const error = new Error("Invalid records in " + path.basename(filePath));
+    if (!Array.isArray(records)) throw error;
+
+    const parse = filePath === employeesPath ? parseEmployee : parseEquipment;
+    const ids = new Set();
+    for (const record of records) {
+        const id = record?.id;
+        if (!Number.isSafeInteger(id) || id < 1 || ids.has(id) || !parse(record)) {
+            throw error;
+        }
+        ids.add(id);
+    }
+    return records;
 }
 
 async function saveRecords(filePath, records) {
@@ -62,7 +75,9 @@ function isDate(value) {
 }
 
 function nextId(records) {
-    return records.reduce((max, item) => Math.max(max, item.id), 0) + 1;
+    const id = records.reduce((max, item) => Math.max(max, item.id), 0) + 1;
+    if (!Number.isSafeInteger(id)) throw new Error("No safe ID available");
+    return id;
 }
 
 function parseEmployee(body) {
@@ -94,7 +109,7 @@ function parseEquipment(body) {
 
 function inventoryNumberTaken(equipment, number, excludeIndex = -1) {
     return equipment.some((item, index) =>
-        index !== excludeIndex && item.inventoryNumber.toUpperCase() === number.toUpperCase()
+        index !== excludeIndex && item.inventoryNumber.trim().toUpperCase() === number.toUpperCase()
     );
 }
 
