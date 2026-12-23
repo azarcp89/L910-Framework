@@ -26,9 +26,14 @@ function createQueue() {
 }
 
 const serializeChannels = createQueue();
+const serializeStreams = createQueue();
 
 function isNonEmptyString(value) {
     return typeof value === "string" && value.trim().length > 0;
+}
+
+function isPositiveInteger(value) {
+    return Number.isInteger(value) && value > 0;
 }
 
 function isNonNegativeInteger(value) {
@@ -87,6 +92,53 @@ function parseChannelPatch(body) {
     return changes;
 }
 
+function parseStream(body) {
+    if (!body || typeof body !== "object" || Array.isArray(body)) return null;
+
+    const { channelId, title, category, viewerCount, isLive, startedAt, tags } = body;
+    if (!isPositiveInteger(channelId)) return null;
+    if (!isNonEmptyString(title) || !isNonEmptyString(category)) return null;
+    if (!isNonNegativeInteger(viewerCount)) return null;
+    if (typeof isLive !== "boolean") return null;
+    if (!isDateString(startedAt)) return null;
+    if (!isStringArray(tags)) return null;
+
+    return { channelId, title, category, viewerCount, isLive, startedAt, tags };
+}
+
+function parseStreamPatch(body) {
+    if (!body || typeof body !== "object" || Array.isArray(body)) return null;
+
+    const changes = {};
+
+    if ("channelId" in body) {
+        if (!isPositiveInteger(body.channelId)) return null;
+        changes.channelId = body.channelId;
+    }
+    if ("title" in body) {
+        if (!isNonEmptyString(body.title)) return null;
+        changes.title = body.title;
+    }
+    if ("category" in body) {
+        if (!isNonEmptyString(body.category)) return null;
+        changes.category = body.category;
+    }
+    if ("viewerCount" in body) {
+        if (!isNonNegativeInteger(body.viewerCount)) return null;
+        changes.viewerCount = body.viewerCount;
+    }
+    if ("startedAt" in body) {
+        if (!isDateString(body.startedAt)) return null;
+        changes.startedAt = body.startedAt;
+    }
+    if ("tags" in body) {
+        if (!isStringArray(body.tags)) return null;
+        changes.tags = body.tags;
+    }
+
+    return changes;
+}
+
 function parseId(raw) {
     if (!/^[1-9]\d*$/.test(raw)) return null;
     const id = Number(raw);
@@ -112,6 +164,10 @@ function withRecord(filePath, label, handler) {
 
 function withChannel(handler) {
     return withRecord(channelsPath, "Channel", handler);
+}
+
+function withStream(handler) {
+    return withRecord(streamsPath, "Stream", handler);
 }
 
 module.exports = (app) => {
@@ -169,7 +225,49 @@ module.exports = (app) => {
         res.json(await readRecords(streamsPath));
     });
 
-    app.get("/streams/:id", withRecord(streamsPath, "Stream", (req, res, streams, index) => {
+    app.get("/streams/:id", withStream((req, res, streams, index) => {
         res.json(streams[index]);
     }));
+
+    app.post("/streams", serializeStreams(async (req, res) => {
+        const data = parseStream(req.body);
+        if (!data) return res.status(400).json({ error: "Invalid stream data" });
+
+        const streams = await readRecords(streamsPath);
+        const id = streams.reduce((max, stream) => Math.max(max, stream.id), 0) + 1;
+        const stream = { id, ...data };
+
+        streams.push(stream);
+        await saveRecords(streamsPath, streams);
+        res.status(201).json(stream);
+    }));
+
+    app.put("/streams/:id", serializeStreams(withStream(async (req, res, streams, index) => {
+        const data = parseStream(req.body);
+        if (!data) return res.status(400).json({ error: "Invalid stream data" });
+
+        streams[index] = { id: streams[index].id, ...data };
+        await saveRecords(streamsPath, streams);
+        res.json(streams[index]);
+    })));
+
+    app.patch("/streams/:id", serializeStreams(withStream(async (req, res, streams, index) => {
+        const changes = parseStreamPatch(req.body);
+        if (!changes) return res.status(400).json({ error: "Invalid stream data" });
+
+        streams[index] = {
+            ...streams[index],
+            ...changes,
+            isLive: !streams[index].isLive
+        };
+
+        await saveRecords(streamsPath, streams);
+        res.json(streams[index]);
+    })));
+
+    app.delete("/streams/:id", serializeStreams(withStream(async (req, res, streams, index) => {
+        streams.splice(index, 1);
+        await saveRecords(streamsPath, streams);
+        res.json({ message: "Stream deleted" });
+    })));
 };
