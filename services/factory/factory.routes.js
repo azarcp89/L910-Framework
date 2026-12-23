@@ -9,10 +9,10 @@ async function readRecords(filePath) {
     return JSON.parse(data);
 }
 
-async function saveEmployees(employees) {
-    const temp = employeesPath + ".tmp";
-    await fs.writeFile(temp, JSON.stringify(employees, null, 4) + "\n");
-    await fs.rename(temp, employeesPath);
+async function saveRecords(filePath, records) {
+    const temp = filePath + ".tmp";
+    await fs.writeFile(temp, JSON.stringify(records, null, 4) + "\n");
+    await fs.rename(temp, filePath);
 }
 
 // Последовательная запись защищает от потери изменений при одновременных запросах.
@@ -51,6 +51,20 @@ function isText(value) {
     return typeof value === "string" && value.trim().length > 0;
 }
 
+function withEquipment(handler) {
+    return withRecord(equipmentPath, "Equipment", handler);
+}
+
+function isDate(value) {
+    if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const date = new Date(value);
+    return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+function nextId(records) {
+    return records.reduce((max, item) => Math.max(max, item.id), 0) + 1;
+}
+
 function parseEmployee(body) {
     if (!body) return null;
     const { name, position, workshop, isOnShift, hiredAt, skills } = body;
@@ -59,11 +73,29 @@ function parseEmployee(body) {
     }
     if (!Array.isArray(skills) || !skills.every(isText)) return null;
 
-    if (typeof hiredAt !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(hiredAt)) return null;
-    const date = new Date(hiredAt);
-    if (isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== hiredAt) return null;
+    if (!isDate(hiredAt)) return null;
 
     return { name, position, workshop, isOnShift, hiredAt, skills };
+}
+
+function parseEquipment(body) {
+    if (!body) return null;
+    const { name, inventoryNumber, workshop, isOperational, installedAt, operatingHours, operations } = body;
+    if (![name, inventoryNumber, workshop].every(isText)) return null;
+    if (typeof isOperational !== "boolean" || !isDate(installedAt)) return null;
+    if (!Number.isSafeInteger(operatingHours) || operatingHours < 0) return null;
+    if (!Array.isArray(operations) || !operations.every(isText)) return null;
+
+    return {
+        name, inventoryNumber: inventoryNumber.trim(), workshop,
+        isOperational, installedAt, operatingHours, operations
+    };
+}
+
+function inventoryNumberTaken(equipment, number, excludeIndex = -1) {
+    return equipment.some((item, index) =>
+        index !== excludeIndex && item.inventoryNumber.toUpperCase() === number.toUpperCase()
+    );
 }
 
 module.exports = (app) => {
@@ -80,10 +112,10 @@ module.exports = (app) => {
         if (!data) return res.status(400).json({ error: "Invalid employee data" });
 
         const employees = await readRecords(employeesPath);
-        const id = employees.reduce((max, item) => Math.max(max, item.id), 0) + 1;
+        const id = nextId(employees);
         const employee = { id, ...data };
         employees.push(employee);
-        await saveEmployees(employees);
+        await saveRecords(employeesPath, employees);
         res.status(201).json(employee);
     }));
 
@@ -92,7 +124,7 @@ module.exports = (app) => {
         if (!data) return res.status(400).json({ error: "Invalid employee data" });
 
         employees[index] = { id: employees[index].id, ...data };
-        await saveEmployees(employees);
+        await saveRecords(employeesPath, employees);
         res.json(employees[index]);
     })));
 
@@ -103,13 +135,13 @@ module.exports = (app) => {
 
         const employee = employees[index];
         employee.isOnShift = !employee.isOnShift;
-        await saveEmployees(employees);
+        await saveRecords(employeesPath, employees);
         res.json(employee);
     })));
 
     app.delete("/employees/:id", serialize(withEmployee(async (req, res, employees, index) => {
         employees.splice(index, 1);
-        await saveEmployees(employees);
+        await saveRecords(employeesPath, employees);
         res.status(204).end();
     })));
 
@@ -117,7 +149,55 @@ module.exports = (app) => {
         res.json(await readRecords(equipmentPath));
     });
 
-    app.get("/equipment/:id", withRecord(equipmentPath, "Equipment", (req, res, equipment, index) => {
+    app.get("/equipment/:id", withEquipment((req, res, equipment, index) => {
         res.json(equipment[index]);
     }));
+
+    app.post("/equipment", serialize(async (req, res) => {
+        const data = parseEquipment(req.body);
+        if (!data) return res.status(400).json({ error: "Invalid equipment data" });
+
+        const equipment = await readRecords(equipmentPath);
+        if (inventoryNumberTaken(equipment, data.inventoryNumber)) {
+            return res.status(409).json({ error: "Inventory number already in use" });
+        }
+
+        const item = { id: nextId(equipment), ...data };
+        equipment.push(item);
+        await saveRecords(equipmentPath, equipment);
+        res.status(201).json(item);
+    }));
+
+    app.put("/equipment/:id", serialize(withEquipment(async (req, res, equipment, index) => {
+        const data = parseEquipment(req.body);
+        if (!data) return res.status(400).json({ error: "Invalid equipment data" });
+        if (inventoryNumberTaken(equipment, data.inventoryNumber, index)) {
+            return res.status(409).json({ error: "Inventory number already in use" });
+        }
+
+        equipment[index] = { id: equipment[index].id, ...data };
+        await saveRecords(equipmentPath, equipment);
+        res.json(equipment[index]);
+    })));
+
+    app.patch("/equipment/:id", serialize(withEquipment(async (req, res, equipment, index) => {
+        const hours = req.body?.addHours;
+        const item = equipment[index];
+        if (!Number.isSafeInteger(hours) || hours <= 0 || Object.keys(req.body).length !== 1) {
+            return res.status(400).json({ error: "Expected a positive integer in addHours" });
+        }
+        if (!Number.isSafeInteger(item.operatingHours + hours)) {
+            return res.status(400).json({ error: "Operating hours exceed the allowed range" });
+        }
+
+        item.operatingHours += hours;
+        await saveRecords(equipmentPath, equipment);
+        res.json(item);
+    })));
+
+    app.delete("/equipment/:id", serialize(withEquipment(async (req, res, equipment, index) => {
+        equipment.splice(index, 1);
+        await saveRecords(equipmentPath, equipment);
+        res.status(204).end();
+    })));
 };
