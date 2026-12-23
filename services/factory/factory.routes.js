@@ -2,9 +2,10 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 
 const employeesPath = path.join(__dirname, "employees.json");
+const equipmentPath = path.join(__dirname, "equipment.json");
 
-async function readEmployees() {
-    const data = await fs.readFile(employeesPath, "utf8");
+async function readRecords(filePath) {
+    const data = await fs.readFile(filePath, "utf8");
     return JSON.parse(data);
 }
 
@@ -25,21 +26,25 @@ function serialize(handler) {
     };
 }
 
-function withEmployee(handler) {
+function withRecord(filePath, name, handler) {
     return async (req, res) => {
         const id = Number(req.params.id);
         if (!/^[1-9]\d*$/.test(req.params.id) || !Number.isSafeInteger(id)) {
-            return res.status(400).json({ error: "Invalid employee ID" });
+            return res.status(400).json({ error: `Invalid ${name.toLowerCase()} ID` });
         }
 
-        const employees = await readEmployees();
-        const index = employees.findIndex(item => item.id === id);
+        const records = await readRecords(filePath);
+        const index = records.findIndex(item => item.id === id);
         if (index === -1) {
-            return res.status(404).json({ error: "Employee not found" });
+            return res.status(404).json({ error: `${name} not found` });
         }
 
-        return handler(req, res, employees, index);
+        return handler(req, res, records, index);
     };
+}
+
+function withEmployee(handler) {
+    return withRecord(employeesPath, "Employee", handler);
 }
 
 function isText(value) {
@@ -63,7 +68,7 @@ function parseEmployee(body) {
 
 module.exports = (app) => {
     app.get("/employees", async (req, res) => {
-        res.json(await readEmployees());
+        res.json(await readRecords(employeesPath));
     });
 
     app.get("/employees/:id", withEmployee((req, res, employees, index) => {
@@ -74,7 +79,7 @@ module.exports = (app) => {
         const data = parseEmployee(req.body);
         if (!data) return res.status(400).json({ error: "Invalid employee data" });
 
-        const employees = await readEmployees();
+        const employees = await readRecords(employeesPath);
         const id = employees.reduce((max, item) => Math.max(max, item.id), 0) + 1;
         const employee = { id, ...data };
         employees.push(employee);
@@ -107,4 +112,12 @@ module.exports = (app) => {
         await saveEmployees(employees);
         res.status(204).end();
     })));
+
+    app.get("/equipment", async (req, res) => {
+        res.json(await readRecords(equipmentPath));
+    });
+
+    app.get("/equipment/:id", withRecord(equipmentPath, "Equipment", (req, res, equipment, index) => {
+        res.json(equipment[index]);
+    }));
 };
