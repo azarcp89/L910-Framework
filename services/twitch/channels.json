@@ -1,0 +1,29 @@
+[
+    {
+        "id": 1,
+        "name": "nightowl",
+        "displayName": "Night Owl",
+        "followers": 48200,
+        "isVerified": true,
+        "createdAt": "2021-03-14",
+        "categories": ["Gaming", "Just Chatting"]
+    },
+    {
+        "id": 2,
+        "name": "pixelchef",
+        "displayName": "Pixel Chef",
+        "followers": 12750,
+        "isVerified": false,
+        "createdAt": "2023-08-02",
+        "categories": ["Cooking", "Food & Drink"]
+    },
+    {
+        "id": 3,
+        "name": "lofi_mira",
+        "displayName": "Lofi Mira",
+        "followers": 87430,
+        "isVerified": true,
+        "createdAt": "2020-11-27",
+        "categories": ["Music", "Art"]
+    }
+]
