@@ -1,0 +1,32 @@
+[
+    {
+        "id": 1,
+        "courierId": 1,
+        "address": "ул. Немига, 12",
+        "items": ["Пицца Маргарита", "Лимонад"],
+        "totalCents": 2450,
+        "tipCents": 200,
+        "isDelivered": true,
+        "createdAt": "2026-12-22T11:30:00.000Z"
+    },
+    {
+        "id": 2,
+        "courierId": 3,
+        "address": "ул. Руссиянова, 8",
+        "items": ["Борщ", "Драники со сметаной", "Морс"],
+        "totalCents": 2180,
+        "tipCents": 150,
+        "isDelivered": true,
+        "createdAt": "2026-12-23T09:05:00.000Z"
+    },
+    {
+        "id": 3,
+        "courierId": 2,
+        "address": "ул. Притыцкого, 34",
+        "items": ["Рамен с курицей", "Гёдза"],
+        "totalCents": 3200,
+        "tipCents": 0,
+        "isDelivered": false,
+        "createdAt": "2026-12-23T12:20:00.000Z"
+    }
+]
