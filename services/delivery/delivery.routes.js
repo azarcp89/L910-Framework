@@ -1,12 +1,22 @@
 const fs = require("node:fs/promises");
 const path = require("node:path");
 
+const { parseCourier, parseOrder } = require("./validation");
+
 const couriersPath = path.join(__dirname, "couriers.json");
 const ordersPath = path.join(__dirname, "orders.json");
 
 async function readRecords(filePath) {
     const records = JSON.parse(await fs.readFile(filePath, "utf8"));
     if (!Array.isArray(records)) throw new Error("Invalid delivery data");
+    const parse = filePath === couriersPath ? parseCourier : parseOrder;
+    const ids = new Set();
+    for (const record of records) {
+        if (!parse(record) || !Number.isSafeInteger(record.id) || record.id < 1 || ids.has(record.id)) {
+            throw new Error("Invalid delivery record");
+        }
+        ids.add(record.id);
+    }
     return records;
 }
 
