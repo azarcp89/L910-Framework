@@ -154,4 +154,23 @@ module.exports = (app) => {
         await saveRecords(ordersPath, orders);
         res.json(orders[index]);
     }));
+
+    app.patch("/orders/:id", editOrder(async (req, res, orders, index) => {
+        const amount = req.body?.addTipCents;
+        const order = orders[index];
+        if (!Number.isSafeInteger(amount) || amount <= 0 || Object.keys(req.body).length !== 1 ||
+            !Number.isSafeInteger(order.tipCents + amount)) {
+            return res.status(400).json({ error: "Invalid tip increment" });
+        }
+
+        order.tipCents += amount;
+        await saveRecords(ordersPath, orders);
+        res.json(order);
+    }));
+
+    app.delete("/orders/:id", editOrder(async (req, res, orders, index) => {
+        orders.splice(index, 1);
+        await saveRecords(ordersPath, orders);
+        res.status(204).end();
+    }));
 };
