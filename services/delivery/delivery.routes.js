@@ -71,6 +71,15 @@ function editCourier(handler) {
     return serialize(withRecord(couriersPath, "Courier", handler));
 }
 
+function editOrder(handler) {
+    return serialize(withRecord(ordersPath, "Order", handler));
+}
+
+async function courierExists(id) {
+    const couriers = await readRecords(couriersPath);
+    return couriers.some(courier => courier.id === id);
+}
+
 module.exports = (app) => {
     app.get("/couriers", async (req, res) => {
         res.json(await readRecords(couriersPath));
@@ -122,6 +131,27 @@ module.exports = (app) => {
     });
 
     app.get("/orders/:id", withRecord(ordersPath, "Order", (req, res, orders, index) => {
+        res.json(orders[index]);
+    }));
+
+    app.post("/orders", serialize(async (req, res) => {
+        const data = parseOrder(req.body);
+        if (!data) return res.status(400).json({ error: "Invalid order data" });
+        if (!await courierExists(data.courierId)) {
+            return res.status(400).json({ error: "Unknown courier" });
+        }
+        await createRecord(ordersPath, data, res);
+    }));
+
+    app.put("/orders/:id", editOrder(async (req, res, orders, index) => {
+        const data = parseOrder(req.body);
+        if (!data) return res.status(400).json({ error: "Invalid order data" });
+        if (!await courierExists(data.courierId)) {
+            return res.status(400).json({ error: "Unknown courier" });
+        }
+
+        orders[index] = { id: orders[index].id, ...data };
+        await saveRecords(ordersPath, orders);
         res.json(orders[index]);
     }));
 };
