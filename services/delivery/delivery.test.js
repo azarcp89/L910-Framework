@@ -1,0 +1,77 @@
+const { test, beforeEach, afterEach } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs/promises");
+const os = require("node:os");
+const path = require("node:path");
+const App = require("../../framework/app");
+
+const courier = {
+    name: "Ирина Мирная", vehicle: "car", isAvailable: true,
+    hiredAt: "2024-02-29", completedDeliveries: 0, districts: ["Советский"]
+};
+
+let dir, server, base;
+
+beforeEach(async () => {
+    dir = await fs.mkdtemp(path.join(os.tmpdir(), "delivery-"));
+    for (const file of ["delivery.routes.js", "validation.js"]) {
+        await fs.copyFile(path.join(__dirname, file), path.join(dir, file));
+    }
+    for (const file of ["couriers.json", "orders.json"]) {
+        await fs.writeFile(path.join(dir, file), "[]");
+    }
+
+    const app = new App();
+    require(path.join(dir, "delivery.routes.js"))(app);
+    server = await new Promise(resolve => {
+        app.listen(0, function () { resolve(this); });
+    });
+    base = "http://127.0.0.1:" + server.address().port;
+});
+
+afterEach(async () => {
+    if (server) await new Promise(resolve => server.close(resolve));
+    await fs.rm(dir, { recursive: true, force: true });
+});
+
+async function request(method, url, status, body) {
+    const response = await fetch(base + url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+    });
+    const text = await response.text();
+    assert.equal(response.status, status, method + " " + url + " " + text);
+    if (status === 204) return assert.equal(text, "");
+    const data = JSON.parse(text);
+    if (status >= 400) assert.ok(data.error);
+    return data;
+}
+
+test("courier creation, replacement, availability and deletion", async () => {
+    const created = await request("POST", "/couriers", 201, { ...courier, id: 99 });
+    assert.deepEqual(created, { id: 1, ...courier });
+    assert.deepEqual(await request("GET", "/couriers", 200), [created]);
+    const updated = { ...created, vehicle: "scooter" };
+    await request("PUT", "/couriers/1", 200, { ...updated, id: 99 });
+    for (const isAvailable of [false, true]) {
+        await request("PATCH", "/couriers/1", 200, { toggleAvailability: true });
+        assert.deepEqual(await request("GET", "/couriers/1", 200), { ...updated, isAvailable });
+    }
+    await request("DELETE", "/couriers/1", 204);
+    await request("GET", "/couriers/1", 404);
+});
+
+test("bad ids and invalid changes leave the courier unchanged", async () => {
+    const created = await request("POST", "/couriers", 201, courier);
+    for (const id of ["0", "-1", "2.5", "01", "xyz", "9007199254740992"]) {
+        await request("GET", "/couriers/" + id, 400);
+    }
+    for (const changes of [{ name: " " }, { hiredAt: "2025-02-29" }, { districts: [42] },
+        { completedDeliveries: -1 }, { isAvailable: "false" }]) {
+        await request("PUT", "/couriers/1", 400, { ...courier, ...changes });
+    }
+    await request("PUT", "/couriers/1", 400, { name: "Иван" });
+    await request("PATCH", "/couriers/1", 400, { toggleAvailability: false });
+    assert.deepEqual(await request("GET", "/couriers/1", 200), created);
+});
