@@ -67,6 +67,10 @@ function withRecord(filePath, label, handler) {
     };
 }
 
+function editCourier(handler) {
+    return serialize(withRecord(couriersPath, "Courier", handler));
+}
+
 module.exports = (app) => {
     app.get("/couriers", async (req, res) => {
         res.json(await readRecords(couriersPath));
@@ -80,6 +84,37 @@ module.exports = (app) => {
         const data = parseCourier(req.body);
         if (!data) return res.status(400).json({ error: "Invalid courier data" });
         await createRecord(couriersPath, data, res);
+    }));
+
+    app.put("/couriers/:id", editCourier(async (req, res, couriers, index) => {
+        const data = parseCourier(req.body);
+        if (!data) return res.status(400).json({ error: "Invalid courier data" });
+
+        couriers[index] = { id: couriers[index].id, ...data };
+        await saveRecords(couriersPath, couriers);
+        res.json(couriers[index]);
+    }));
+
+    app.patch("/couriers/:id", editCourier(async (req, res, couriers, index) => {
+        if (req.body?.toggleAvailability !== true || Object.keys(req.body).length !== 1) {
+            return res.status(400).json({ error: "Expected toggleAvailability: true" });
+        }
+
+        const courier = couriers[index];
+        courier.isAvailable = !courier.isAvailable;
+        await saveRecords(couriersPath, couriers);
+        res.json(courier);
+    }));
+
+    app.delete("/couriers/:id", editCourier(async (req, res, couriers, index) => {
+        const orders = await readRecords(ordersPath);
+        if (orders.some(order => order.courierId === couriers[index].id)) {
+            return res.status(409).json({ error: "Courier has linked orders" });
+        }
+
+        couriers.splice(index, 1);
+        await saveRecords(couriersPath, couriers);
+        res.status(204).end();
     }));
 
     app.get("/orders", async (req, res) => {
