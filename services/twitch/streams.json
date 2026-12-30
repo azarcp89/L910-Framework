@@ -1,0 +1,32 @@
+[
+    {
+        "id": 1,
+        "channelId": 1,
+        "title": "Ranked grind to Diamond",
+        "category": "Gaming",
+        "viewerCount": 1840,
+        "isLive": true,
+        "startedAt": "2026-12-23T17:00:00.000Z",
+        "tags": ["English", "Ranked", "FPS"]
+    },
+    {
+        "id": 2,
+        "channelId": 2,
+        "title": "Cozy winter recipes",
+        "category": "Food & Drink",
+        "viewerCount": 620,
+        "isLive": false,
+        "startedAt": "2026-12-22T15:30:00.000Z",
+        "tags": ["Cooking", "Chill"]
+    },
+    {
+        "id": 3,
+        "channelId": 3,
+        "title": "Late night beats and sketches",
+        "category": "Music",
+        "viewerCount": 3120,
+        "isLive": true,
+        "startedAt": "2026-12-23T20:15:00.000Z",
+        "tags": ["Lofi", "Drawing", "Music"]
+    }
+]

@@ -8,6 +8,8 @@ app.use(async (req, res, next) => {
 });
 
 require("./services/cinema/cinema.routes")(app);
+require("./services/twitch/twitch.routes")(app);
+require("./services/delivery/delivery.routes")(app);
 require("./services/factory/factory.routes")(app);
 
 app.listen(8080, () => {

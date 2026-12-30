@@ -1,0 +1,29 @@
+[
+    {
+        "id": 1,
+        "name": "Анна Белова",
+        "vehicle": "bicycle",
+        "isAvailable": true,
+        "hiredAt": "2025-04-15",
+        "completedDeliveries": 186,
+        "districts": ["Центральный", "Советский"]
+    },
+    {
+        "id": 2,
+        "name": "Марк Ковалёв",
+        "vehicle": "car",
+        "isAvailable": false,
+        "hiredAt": "2024-11-02",
+        "completedDeliveries": 412,
+        "districts": ["Фрунзенский", "Московский"]
+    },
+    {
+        "id": 3,
+        "name": "Вера Новик",
+        "vehicle": "scooter",
+        "isAvailable": true,
+        "hiredAt": "2026-09-10",
+        "completedDeliveries": 57,
+        "districts": ["Первомайский"]
+    }
+]
