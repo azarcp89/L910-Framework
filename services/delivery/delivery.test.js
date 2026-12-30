@@ -10,6 +10,11 @@ const courier = {
     hiredAt: "2024-02-29", completedDeliveries: 0, districts: ["Советский"]
 };
 
+const order = {
+    courierId: 1, address: "ул. Немига, 12", items: ["Пицца", "Морс"],
+    totalCents: 2140, tipCents: 50, isDelivered: false, createdAt: "2026-12-22T11:30:00.000Z"
+};
+
 let dir, server, base;
 
 beforeEach(async () => {
@@ -74,4 +79,37 @@ test("bad ids and invalid changes leave the courier unchanged", async () => {
     await request("PUT", "/couriers/1", 400, { name: "Иван" });
     await request("PATCH", "/couriers/1", 400, { toggleAvailability: false });
     assert.deepEqual(await request("GET", "/couriers/1", 200), created);
+});
+
+test("orders require an existing courier and block its deletion until unlinked", async () => {
+    await request("POST", "/orders", 400, order);
+    await request("POST", "/couriers", 201, courier);
+    const created = await request("POST", "/orders", 201, order);
+    assert.deepEqual(created, { id: 1, ...order });
+    assert.deepEqual(await request("GET", "/orders", 200), [created]);
+    await request("DELETE", "/couriers/1", 409);
+    await request("PUT", "/orders/1", 400, { ...order, courierId: 2 });
+
+    const updated = { ...created, isDelivered: true };
+    await request("PUT", "/orders/1", 200, { ...updated, id: 123 });
+    for (const tipCents of [75, 100]) {
+        await request("PATCH", "/orders/1", 200, { addTipCents: 25 });
+        assert.deepEqual(await request("GET", "/orders/1", 200), { ...updated, tipCents });
+    }
+    await request("DELETE", "/orders/1", 204);
+    await request("GET", "/orders/1", 404);
+    await request("DELETE", "/couriers/1", 204);
+});
+
+test("bad order data and invalid tip increments do not change the file", async () => {
+    await request("POST", "/couriers", 201, courier);
+    const created = await request("POST", "/orders", 201, order);
+    for (const changes of [{ address: "" }, { items: [] }, { totalCents: 1.5 },
+        { tipCents: -1 }, { createdAt: "2026-02-30T12:00:00Z" }, { isDelivered: 0 }]) {
+        await request("POST", "/orders", 400, { ...order, ...changes });
+    }
+    for (const addTipCents of [0, -1, 0.5, "25", Number.MAX_SAFE_INTEGER]) {
+        await request("PATCH", "/orders/1", 400, { addTipCents });
+    }
+    assert.deepEqual(await request("GET", "/orders", 200), [created]);
 });
