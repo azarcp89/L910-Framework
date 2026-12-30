@@ -113,3 +113,31 @@ test("bad order data and invalid tip increments do not change the file", async (
     }
     assert.deepEqual(await request("GET", "/orders", 200), [created]);
 });
+
+test("parallel requests keep unique ids and persist every tip increment", async () => {
+    const couriers = await Promise.all(Array.from({ length: 5 }, () =>
+        request("POST", "/couriers", 201, courier)
+    ));
+    assert.equal(new Set(couriers.map(item => item.id)).size, 5);
+    assert.equal((await request("GET", "/couriers", 200)).length, 5);
+
+    await request("POST", "/orders", 201, order);
+    await Promise.all([10, 20, 30].map(addTipCents =>
+        request("PATCH", "/orders/1", 200, { addTipCents })
+    ));
+    const saved = JSON.parse(await fs.readFile(path.join(dir, "orders.json"), "utf8"));
+    assert.deepEqual(saved, [{ ...order, id: 1, tipCents: 110 }]);
+});
+
+test("invalid files are not overwritten and the write queue recovers", async () => {
+    const file = path.join(dir, "couriers.json");
+    const record = { id: 1, ...courier };
+    const duplicateIds = JSON.stringify([record, record]);
+    await fs.writeFile(file, duplicateIds);
+    await request("POST", "/couriers", 500, courier);
+    assert.equal(await fs.readFile(file, "utf8"), duplicateIds);
+
+    await fs.writeFile(file, "[]");
+    await request("POST", "/couriers", 201, courier);
+    assert.deepEqual(await request("GET", "/couriers", 200), [record]);
+});
